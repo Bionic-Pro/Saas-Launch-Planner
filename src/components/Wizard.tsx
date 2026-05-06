@@ -14,7 +14,7 @@ const PLAN_LENGTHS = ["7", "10"];
 const BRAND_STYLES = ["Ride or Die (neon)", "Minimal Clean", "Corporate Pro", "Playful & Bold", "Brutalist"];
 const CHANNELS = ["Reddit", "X/Twitter", "Product Hunt", "Hacker News", "IndieHackers", "Email", "Discord", "LinkedIn"];
 
-export function Wizard() {
+export function Wizard({ onRequestSettings }: { onRequestSettings?: () => void }) {
   const [step, setStep] = useState(1);
   const [isGenerating, setIsGenerating] = useState(false);
   const [plan, setPlan] = useState<PlanDay[] | null>(null);
@@ -62,11 +62,16 @@ export function Wizard() {
         brandStyle: brandStyle[0],
         channels,
         budget
-      });
+      } as any);
       setPlan(generatedPlan);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("System overload. We couldn't generate the plan. Try again.");
+      if (err.message === "BYOK_REQUIRED" || err.message?.includes("API key")) {
+        alert("SYSTEM ERROR: BYOK (BRING YOUR OWN KEY) REQUIRED. Please provide an API key via the Key icon in the top right to ignite deployment.");
+        if (onRequestSettings) onRequestSettings();
+      } else {
+        alert("System overload. We couldn't generate the plan. Try again.");
+      }
     } finally {
       setIsGenerating(false);
     }
@@ -374,20 +379,25 @@ export function Wizard() {
               ADVANCE <span className="text-xl">→</span>
             </button>
           ) : (
-            <button 
-              onClick={handleGenerate}
-              disabled={isGenerating || !!validationError}
-              className="bg-[#ff00ff]/10 border border-[#ff00ff] text-[#ff00ff] text-lg mono py-4 px-12 hover:bg-[#ff00ff] hover:text-black transition-all flex items-center justify-center gap-4 uppercase font-black disabled:opacity-50 disabled:border-[#ff00ff]/20 disabled:text-[#ff00ff]/50 disabled:shadow-[inset_0_0_10px_rgba(255,0,255,0.02)] disabled:bg-transparent disabled:hover:bg-transparent disabled:hover:text-[#ff00ff]/50 disabled:cursor-not-allowed shadow-[0_0_15px_rgba(255,0,255,0.15)] hover:shadow-[0_0_30px_rgba(255,0,255,0.5)] rounded-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#ff00ff] focus:ring-offset-2 focus:ring-offset-black"
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  INITIATING...
-                </>
-              ) : (
-                <>IGNITE DEPLOYMENT</>
-              )}
-            </button>
+            <div className="flex flex-col items-center">
+              <button 
+                onClick={handleGenerate}
+                disabled={isGenerating || !!validationError}
+                className="bg-[#ff00ff]/10 border border-[#ff00ff] text-[#ff00ff] text-lg mono py-4 px-12 hover:bg-[#ff00ff] hover:text-black transition-all flex items-center justify-center gap-4 uppercase font-black disabled:opacity-50 disabled:border-[#ff00ff]/20 disabled:text-[#ff00ff]/50 disabled:shadow-[inset_0_0_10px_rgba(255,0,255,0.02)] disabled:bg-transparent disabled:hover:bg-transparent disabled:hover:text-[#ff00ff]/50 disabled:cursor-not-allowed shadow-[0_0_15px_rgba(255,0,255,0.15)] hover:shadow-[0_0_30px_rgba(255,0,255,0.5)] rounded-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#ff00ff] focus:ring-offset-2 focus:ring-offset-black w-full"
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    INITIATING...
+                  </>
+                ) : (
+                  <>IGNITE DEPLOYMENT</>
+                )}
+              </button>
+              <div className="mt-4 text-center text-[10px] mono text-gray-500 uppercase tracking-[0.2em] font-bold">
+                BYOK (BRING YOUR OWN KEY) ENABLED VIA SETTINGS MENU
+              </div>
+            </div>
           )}
         </div>
       </div>

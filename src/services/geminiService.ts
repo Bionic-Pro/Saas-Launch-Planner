@@ -3,11 +3,27 @@ import { getLlmSettings, LlmSettings } from "../components/SettingsModal";
 
 let aiClient: GoogleGenAI | null = null;
 
+const getEnvKey = () => {
+  try {
+    if (typeof process !== 'undefined' && process.env && process.env.GEMINI_API_KEY) {
+      return process.env.GEMINI_API_KEY;
+    }
+  } catch (e) {}
+  try {
+    // @ts-ignore
+    if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_GEMINI_API_KEY) {
+      // @ts-ignore
+      return import.meta.env.VITE_GEMINI_API_KEY;
+    }
+  } catch (e) {}
+  return undefined;
+};
+
 // Kept for backward compatibility/simplicity regarding the built-in key
 export function getAiClient(apiKeyOverride?: string): GoogleGenAI {
-  const keyToUse = apiKeyOverride || process.env.GEMINI_API_KEY;
+  const keyToUse = apiKeyOverride || getEnvKey();
   if (!keyToUse) {
-    throw new Error("GEMINI_API_KEY environment variable is required or custom key must be provided");
+    throw new Error("BYOK_REQUIRED");
   }
   return new GoogleGenAI({ apiKey: keyToUse });
 }
@@ -16,7 +32,7 @@ async function callOpenAiFormat(prompt: string, settings: LlmSettings) {
   const isRouter = settings.provider === "openrouter";
   const url = isRouter ? "https://openrouter.ai/api/v1/chat/completions" : "https://api.openai.com/v1/chat/completions";
   
-  if (!settings.apiKey) throw new Error("API key is required for " + settings.provider);
+  if (!settings.apiKey) throw new Error("BYOK_REQUIRED");
 
   const res = await fetch(url, {
     method: 'POST',
@@ -36,7 +52,7 @@ async function callOpenAiFormat(prompt: string, settings: LlmSettings) {
 }
 
 async function callAnthropic(prompt: string, settings: LlmSettings) {
-  if (!settings.apiKey) throw new Error("API key is required for Anthropic");
+  if (!settings.apiKey) throw new Error("BYOK_REQUIRED");
 
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
