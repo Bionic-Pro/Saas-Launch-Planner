@@ -22,7 +22,7 @@ const FAQS = [
   },
   {
     q: "HOW DO I EXPORT MY PLAN?",
-    a: "You can copy the raw text format containing all constraints to your clipboard, or hit the 'DOWNLOAD PDF' action which triggers a clean browser print layout."
+    a: "You can copy the raw text format containing all constraints to your clipboard, or hit the 'PRINT / SAVE AS PDF' action which triggers a clean browser print layout."
   }
 ];
 

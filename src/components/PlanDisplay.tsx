@@ -194,7 +194,7 @@ export function PlanDisplay({
           onClick={() => window.print()} 
           className="w-full sm:w-auto bg-white/5 border border-white/20 text-white text-sm mono py-3 px-8 hover:bg-white hover:text-black transition-all flex items-center justify-center gap-3 uppercase font-black cursor-pointer"
         >
-          DOWNLOAD PDF <Printer className="w-4 h-4" />
+          PRINT / SAVE AS PDF <Printer className="w-4 h-4" />
         </button>
         
         <button 
