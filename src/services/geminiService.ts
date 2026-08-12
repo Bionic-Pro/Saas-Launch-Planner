@@ -1,87 +1,65 @@
 import { GoogleGenAI, Type } from "@google/genai";
-import { getLlmSettings, LlmSettings } from "../components/SettingsModal";
+import { getLlmSettings } from "../components/SettingsModal";
 
-let aiClient: GoogleGenAI | null = null;
-
-const getEnvKey = () => {
-  try {
-    if (typeof process !== 'undefined' && process.env && process.env.GEMINI_API_KEY) {
-      return process.env.GEMINI_API_KEY;
-    }
-  } catch (e) {}
-  try {
-    // @ts-ignore
-    if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_GEMINI_API_KEY) {
-      // @ts-ignore
-      return import.meta.env.VITE_GEMINI_API_KEY;
-    }
-  } catch (e) {}
-  return undefined;
-};
-
-// Kept for backward compatibility/simplicity regarding the built-in key
-export function getAiClient(apiKeyOverride?: string): GoogleGenAI {
-  const keyToUse = apiKeyOverride || getEnvKey();
+function getAiClient(apiKeyOverride?: string): GoogleGenAI {
+  const keyToUse = apiKeyOverride;
   if (!keyToUse) {
     throw new Error("BYOK_REQUIRED");
   }
   return new GoogleGenAI({ apiKey: keyToUse });
 }
 
-async function callOpenAiFormat(prompt: string, settings: LlmSettings) {
-  const isRouter = settings.provider === "openrouter";
-  const url = isRouter ? "https://openrouter.ai/api/v1/chat/completions" : "https://api.openai.com/v1/chat/completions";
-  
-  if (!settings.apiKey) throw new Error("BYOK_REQUIRED");
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${settings.apiKey}`
-    },
-    body: JSON.stringify({
-      model: settings.model,
-      messages: [{ role: 'user', content: prompt }]
-    })
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('TIMEOUT')), ms);
+    promise.then(res => {
+      clearTimeout(timer);
+      resolve(res);
+    }).catch(err => {
+      clearTimeout(timer);
+      reject(err);
+    });
   });
-  
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || "API Error");
-  return data.choices[0].message.content;
 }
 
-async function callAnthropic(prompt: string, settings: LlmSettings) {
-  if (!settings.apiKey) throw new Error("BYOK_REQUIRED");
-
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': settings.apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerously-allow-browser': 'true'
-    },
-    body: JSON.stringify({
-      model: settings.model,
-      max_tokens: 4096,
-      messages: [{ role: 'user', content: prompt }]
-    })
-  });
+function mapGeminiError(err: any): Error {
+  const msg = err?.message?.toLowerCase() || "";
   
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || "API Error");
-  return data.content[0].text;
+  if (msg === 'byok_required') {
+    return new Error("invalid/unauthorized key");
+  }
+  if (msg === 'timeout' || err.name === 'TimeoutError') {
+    return new Error("timeout");
+  }
+  if (err.status === 401 || err.status === 403 || msg.includes('api key not valid') || msg.includes('authentication') || msg.includes('unauthorized') || msg.includes('permission denied')) {
+    return new Error("invalid/unauthorized key");
+  }
+  if (err.status === 429 || msg.includes('quota') || msg.includes('rate limit') || msg.includes('exhausted')) {
+    return new Error("quota or rate limit");
+  }
+  if (msg.includes('cors') || msg.includes('fetch') || msg.includes('network') || msg.includes('failed to fetch')) {
+    return new Error("blocked browser request");
+  }
+  if (msg.includes('invalid') || msg.includes('parse') || msg.includes('json')) {
+    return new Error("invalid AI response");
+  }
+  
+  return new Error("provider/network failure");
 }
 
-async function callGemini(prompt: string, settings: LlmSettings, schemaConfig?: any) {
-  const ai = getAiClient(settings.apiKey);
-  const response = await ai.models.generateContent({
-    model: settings.model || "gemini-3.1-pro-preview",
-    contents: prompt,
-    config: schemaConfig
-  });
-  return response.text;
+export async function validateGeminiKey(apiKey: string): Promise<boolean> {
+  if (!apiKey) return false;
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    await withTimeout(ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: "Ping. Reply with 'Pong'.",
+      config: { maxOutputTokens: 5 }
+    }), 10000);
+    return true;
+  } catch (e: any) {
+    throw mapGeminiError(e);
+  }
 }
 
 function cleanJsonResponse(text: string) {
@@ -92,6 +70,14 @@ function cleanJsonResponse(text: string) {
     clean = clean.replace(/^```/, '').replace(/```$/, '');
   }
   return clean.trim();
+}
+
+export interface PlanDay {
+  day: number;
+  mission: string;
+  kpi: string;
+  actions: { task: string; channel: string }[];
+  contentIdea: string;
 }
 
 export async function generateLaunchPlan(inputs: {
@@ -107,37 +93,38 @@ export async function generateLaunchPlan(inputs: {
 }) {
   const settings = getLlmSettings();
 
-  const prompt = `You are a tactical SaaS launch strategist. Generate a structured 7-day launch plan in JSON format only. No extra text.
+  const prompt = `You are a tactical SaaS launch strategist. Generate a structured ${inputs.planLength}-day launch plan in JSON format only. No extra text.
 
-Use these inputs:
-- Product: ${inputs.productDescription}
-- Target users: ${inputs.targetUsers.join(", ")}
-- Niche: ${inputs.niche}
-- Pricing: ${inputs.pricingModel}
-- Goals: ${inputs.goals.join(", ")}
-- Timeline: 7 days
+Product Payload: ${inputs.productDescription}
+Niche: ${inputs.niche}
+Target Degens: ${inputs.targetUsers.join(", ")}
+Extraction Model: ${inputs.pricingModel}
+Brand Vibe: ${inputs.brandStyle}
+
+Mission Goals:
+${inputs.goals.map(g => "- " + g).join("\n")}
+
+Constraints:
 - Channels: ${inputs.channels.join(", ")}
 - Budget: $${inputs.budget}
 
-Return a JSON array of 7 day objects. Make absolutely sure your response is ONLY valid JSON:
+Return a JSON array of ${inputs.planLength} day objects. Make absolutely sure your response is ONLY valid JSON:
 [
   {
     "day": 1,
-    "mission": "SHORT MISSION LABEL",
-    "kpi": "TARGET METRIC FOR DAY",
-    "actions": [
-      { "task": "action description", "channel": "REDDIT" },
-      { "task": "action description", "channel": "EMAIL" }
-    ],
-    "contentIdea": "optional post or content angle for this day"
+    "mission": "Short bold mission statement",
+    "kpi": "e.g., 50 waitlist signups",
+    "actions": [{"task": "Specific actionable task", "channel": "Reddit"}],
+    "contentIdea": "Edgy/direct angle for a post"
   }
 ]`;
 
   try {
-    let rawText = "";
-
-    if (settings.provider === "gemini") {
-      rawText = await callGemini(prompt, settings, {
+    const ai = getAiClient(settings.apiKey);
+    const response = await withTimeout(ai.models.generateContent({
+      model: settings.model || "gemini-3.1-pro-preview",
+      contents: prompt,
+      config: {
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.ARRAY,
@@ -163,76 +150,13 @@ Return a JSON array of 7 day objects. Make absolutely sure your response is ONLY
             required: ["day", "mission", "kpi", "actions"]
           }
         }
-      }) || "[]";
-    } else if (settings.provider === "anthropic") {
-      rawText = await callAnthropic(prompt, settings);
-    } else {
-      rawText = await callOpenAiFormat(prompt, settings);
-    }
+      }
+    }), 60000);
 
-    if (rawText) {
-      return JSON.parse(cleanJsonResponse(rawText));
-    }
-    return [];
-  } catch (err) {
-    console.error("Failed to generate plan:", err);
-    throw err;
-  }
-}
-
-export async function editLaunchPlan(planJson: string, editPrompt: string) {
-  const settings = getLlmSettings();
-  const prompt = `Here is an existing JSON launch plan:
-${planJson}
-
-The user wants to make the following tactical change:
-"${editPrompt}"
-
-Update the JSON plan accordingly. Keep the edgy tactical tone. Make sure it stays in the exact same structured format. ONLY return JSON, no markdown formatting.`;
-
-  try {
-    let rawText = "";
-
-    if (settings.provider === "gemini") {
-      rawText = await callGemini(prompt, settings, {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              day: { type: Type.INTEGER },
-              mission: { type: Type.STRING },
-              kpi: { type: Type.STRING },
-              actions: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    task: { type: Type.STRING },
-                    channel: { type: Type.STRING }
-                  },
-                  required: ["task", "channel"]
-                }
-              },
-              contentIdea: { type: Type.STRING }
-            },
-            required: ["day", "mission", "kpi", "actions"]
-          }
-        }
-      }) || "[]";
-    } else if (settings.provider === "anthropic") {
-      rawText = await callAnthropic(prompt, settings);
-    } else {
-      rawText = await callOpenAiFormat(prompt, settings);
-    }
-
-    if (rawText) {
-      return JSON.parse(cleanJsonResponse(rawText));
-    }
-    throw new Error("Failed to edit plan.");
-  } catch (err) {
-    console.error("Failed to edit plan:", err);
-    throw err;
+    const rawText = response.text || "[]";
+    const parsed = JSON.parse(cleanJsonResponse(rawText));
+    return parsed as PlanDay[];
+  } catch (err: any) {
+    throw mapGeminiError(err);
   }
 }

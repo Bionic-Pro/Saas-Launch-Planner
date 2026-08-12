@@ -35,6 +35,7 @@ export function PlanDisplay({
 }) {
   const [copiedDay, setCopiedDay] = useState<number | null>(null);
   const [completedTasks, setCompletedTasks] = useState<Set<string>>(new Set());
+  const [copiedFull, setCopiedFull] = useState(false);
 
   const handleCopy = async (text: string, dayNum: number) => {
     await navigator.clipboard.writeText(text);
@@ -45,7 +46,8 @@ export function PlanDisplay({
   const handleCopyFullPlan = async () => {
     const text = plan.map(d => `DAY ${d.day}: ${d.mission}\nTARGET: ${d.kpi}\n${d.actions.map(t => `- [${t.channel}] ${t.task}`).join('\n')}`).join('\n\n');
     await navigator.clipboard.writeText(text);
-    alert('Plan copied to clipboard!');
+    setCopiedFull(true);
+    setTimeout(() => setCopiedFull(false), 2000);
   };
 
   const toggleTask = (dayNum: number, taskIndex: number) => {
@@ -181,7 +183,11 @@ export function PlanDisplay({
           onClick={handleCopyFullPlan}
           className="w-full sm:w-auto bg-[#00ffff]/10 border border-[#00ffff]/50 text-[#00ffff] text-sm mono py-3 px-8 hover:bg-[#00ffff] hover:text-black transition-all flex items-center justify-center gap-3 uppercase font-black shadow-[0_0_15px_rgba(0,255,255,0.1)] hover:shadow-[0_0_20px_rgba(0,255,255,0.4)] cursor-pointer"
         >
-          COPY FULL PLAN <Copy className="w-4 h-4" />
+          {copiedFull ? (
+            <>COPIED TO CLIPBOARD <Check className="w-4 h-4" /></>
+          ) : (
+            <>COPY FULL PLAN <Copy className="w-4 h-4" /></>
+          )}
         </button>
         
         <button 

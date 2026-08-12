@@ -41,7 +41,7 @@ export default function App() {
       <main className="flex-1 container mx-auto px-4 pt-10 flex flex-col">
         <div className="bg-[#ff00ff]/10 border border-[#ff00ff]/40 text-[#ff00ff] text-center p-3 mb-8 mono text-[10px] md:text-xs uppercase tracking-widest font-bold flex items-center justify-center gap-2">
           <Key className="w-4 h-4" /> 
-          BYOK REQUIRED: Inject your own API Key via settings (Top Right) to ignite deployment.
+          FREE APP · GEMINI API KEY REQUIRED FOR AI GENERATION
         </div>
         <Wizard onRequestSettings={() => setIsSettingsOpen(true)} />
       </main>

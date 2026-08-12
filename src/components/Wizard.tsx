@@ -3,21 +3,23 @@ import { motion, AnimatePresence } from 'motion/react';
 import { WheelPicker } from './WheelPicker';
 import { generateLaunchPlan, type PlanDay } from '../services/geminiService';
 import { PlanDisplay } from './PlanDisplay';
-import { Loader2 } from 'lucide-react';
+import { Loader2, AlertTriangle, X } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { getLlmSettings } from './SettingsModal';
 
-const TARGET_USERS = ["Indie Hackers", "Solopreneurs", "SMBs", "Devs", "Creators", "Agencies"];
-const NICHES = ["Fintech", "AI Tools", "Productivity", "Social Automation", "E-com", "DevTools"];
-const PRICING = ["Freemium", "$9/mo", "$29/mo", "$99/mo", "Custom"];
-const GOALS_LIST = ["100 users Week 1", "$1k MRR", "Product Hunt #1", "Feedback Loop", "Viral Growth", "First Paying Customer"];
+const TARGET_USERS = ["Indie Hackers", "Solopreneurs", "SMBs", "Devs", "Creators", "Agencies", "Custom Audience"];
+const NICHES = ["Fintech", "AI Tools", "Productivity", "Social Automation", "E-com", "DevTools", "Custom Niche"];
+const PRICING = ["Freemium", "Free", "$9/mo", "$29/mo", "$99/mo", "Custom"];
+const GOALS_LIST = ["100 users Week 1", "$1k MRR", "Complete Product Hunt Launch", "Feedback Loop", "Viral Growth", "First Paying Customer"];
 const PLAN_LENGTHS = ["7", "10"];
 const BRAND_STYLES = ["Ride or Die (neon)", "Minimal Clean", "Corporate Pro", "Playful & Bold", "Brutalist"];
-const CHANNELS = ["Reddit", "X/Twitter", "Product Hunt", "Hacker News", "IndieHackers", "Email", "Discord", "LinkedIn"];
+const CHANNELS = ["Reddit", "X/Twitter", "Product Hunt", "Hacker News", "IndieHackers", "Email", "Discord", "LinkedIn", "Bluesky", "Custom Channel"];
 
 export function Wizard({ onRequestSettings }: { onRequestSettings?: () => void }) {
   const [step, setStep] = useState(1);
   const [isGenerating, setIsGenerating] = useState(false);
   const [plan, setPlan] = useState<PlanDay[] | null>(null);
+  const [wizardError, setWizardError] = useState<string | null>(null);
 
   // Form State
   const [productDescription, setProductDescription] = useState("");
@@ -36,9 +38,13 @@ export function Wizard({ onRequestSettings }: { onRequestSettings?: () => void }
   const nextStep = () => {
     if (!validationError) {
       setStep(s => Math.min(4, s + 1));
+      setWizardError(null);
     }
   };
-  const prevStep = () => setStep(s => Math.max(1, s - 1));
+  const prevStep = () => {
+    setStep(s => Math.max(1, s - 1));
+    setWizardError(null);
+  };
 
   const getValidationMessage = () => {
     if (step === 1 && !productDescription.trim()) return "ENTER PAYLOAD DESCRIPTION TO CONTINUE";
@@ -50,6 +56,14 @@ export function Wizard({ onRequestSettings }: { onRequestSettings?: () => void }
   const validationError = getValidationMessage();
 
   const handleGenerate = async () => {
+    setWizardError(null);
+    const settings = getLlmSettings();
+    if (!settings.apiKey || !settings.apiKey.trim()) {
+      setWizardError("Add your Gemini API key to generate your launch plan.");
+      if (onRequestSettings) onRequestSettings();
+      return;
+    }
+
     setIsGenerating(true);
     try {
       const generatedPlan = await generateLaunchPlan({
@@ -62,15 +76,12 @@ export function Wizard({ onRequestSettings }: { onRequestSettings?: () => void }
         brandStyle: brandStyle[0],
         channels,
         budget
-      } as any);
+      });
       setPlan(generatedPlan);
     } catch (err: any) {
-      console.error(err);
-      if (err.message === "BYOK_REQUIRED" || err.message?.includes("API key")) {
-        alert("SYSTEM ERROR: BYOK (BRING YOUR OWN KEY) REQUIRED. Please provide an API key via the Key icon in the top right to ignite deployment.");
-        if (onRequestSettings) onRequestSettings();
-      } else {
-        alert("System overload. We couldn't generate the plan. Try again.");
+      setWizardError(`PLAN GENERATION FAILED: ${err.message}. Your configuration has been preserved. Check your API settings and try again.`);
+      if (err.message === "invalid/unauthorized key" && onRequestSettings) {
+        onRequestSettings();
       }
     } finally {
       setIsGenerating(false);
@@ -132,6 +143,29 @@ export function Wizard({ onRequestSettings }: { onRequestSettings?: () => void }
         {/* HUD Trace line */}
         <div className="w-px h-12 bg-gradient-to-b from-[#00ffff]/60 to-transparent mt-4 relative z-0"></div>
       </div>
+
+      {/* Error Panel */}
+      <AnimatePresence>
+        {wizardError && (
+          <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="w-full max-w-2xl bg-red-950/40 border border-red-500/50 p-4 mb-8 relative flex items-start gap-3"
+          >
+            <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="text-red-400 font-mono text-sm leading-relaxed">{wizardError}</p>
+            </div>
+            <button 
+              onClick={() => setWizardError(null)}
+              className="text-red-500/50 hover:text-red-400 transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Loading Overlay */}
       <AnimatePresence>

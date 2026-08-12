@@ -6,23 +6,19 @@ import { cn } from '../lib/utils';
 const FAQS = [
   {
     q: "WHAT IS SAAS LAUNCH PLANNER?",
-    a: "An AI-powered tactical execution engine that takes a loose product idea and generates a rigid 7-day launch protocol. No fluff, just exact tasks with channel-specific targeting."
+    a: "An AI-powered tactical execution engine that takes a loose product idea and generates a personalized 7- or 10-day execution plan. No fluff, just exact tasks with channel-specific targeting."
   },
   {
     q: "HOW DOES IT GENERATE THE PLAN?",
-    a: "It consumes your specific niche, target audience, pricing, and marketing channels, then feeds them into an advanced LLM (Gemini 3.1 Pro by default) utilizing a specialized \"ride or die\" Indie Hacker prompt architecture."
+    a: "It consumes your specific niche, target audience, pricing, and marketing channels, then feeds them into an advanced LLM utilizing a specialized \"ride or die\" Indie Hacker prompt architecture. This requires a Google Gemini API key."
   },
   {
-    q: "CAN I USE MY OWN API KEY?",
-    a: "Yes. Click the API Connection (Key) icon in the navigation bar to inject your own API key. You can choose from Google Gemini, OpenAI, Anthropic, or OpenRouter."
+    q: "IS THIS FREE? WILL I BE CHARGED?",
+    a: "This application runs entirely in your browser. To generate a plan, you must provide your own API key (Bring Your Own Key). Your key is stored securely in your browser's local storage and communicates directly with your chosen AI provider (Gemini). The app is free to use, but you may incur standard API usage charges directly from your chosen provider."
   },
   {
     q: "IS MY API KEY SECURE?",
-    a: "Yes. Custom API keys are stored exclusively in your browser's local storage and are only sent directly to the respective API providers via secure fetch requests."
-  },
-  {
-    q: "CAN I EDIT THE GENERATED PLAN?",
-    a: "Absolutely. Once the plan generates, look for the 'EDIT PLAN INLINE' button on the launch protocol screen. You can type instructions to override or pivot the plan dynamically."
+    a: "Your key is stored in this browser’s local storage. SaaS Launch Planner has no application backend and does not receive your key. Browser storage is convenient, but users should remove the saved key when using a shared device."
   },
   {
     q: "HOW DO I EXPORT MY PLAN?",
