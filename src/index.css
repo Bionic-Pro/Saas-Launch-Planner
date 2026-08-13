@@ -177,6 +177,10 @@ body {
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 20mm;
+  }
   body {
     background: white !important;
     color: black !important;
@@ -191,10 +195,10 @@ body {
     background: white !important;
     color: black !important;
   }
-  input, button[type="submit"], header {
+  input, button[type="submit"] {
     display: none !important;
   }
-  .text-neon-cyan, .text-neon-magenta, .text-white {
+  .text-neon-cyan, .text-neon-magenta, .text-white, .text-\[\#00ffff\], .text-\[\#ff00ff\] {
     color: black !important;
   }
   * {

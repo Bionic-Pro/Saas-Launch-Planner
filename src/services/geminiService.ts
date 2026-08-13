@@ -181,6 +181,8 @@ Constraints:
 - Channels: ${inputs.channels.join(", ")}
 - Budget: $${inputs.budget}
 
+Never invent or recommend fabricated metrics, testimonials, users, results, screenshots, case studies, scarcity, or social proof. Use only verified evidence. Product mockups and hypothetical examples are allowed only when clearly and prominently labeled as mockups or hypothetical.
+
 Return a JSON array of ${inputs.planLength} day objects. Make absolutely sure your response is ONLY valid JSON:
 [
   {

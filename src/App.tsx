@@ -10,7 +10,7 @@ export default function App() {
 
   return (
     <div className="flex flex-col min-h-screen bg-[#0a0a0a] text-white selection:bg-neon-magenta selection:text-white pb-20">
-      <nav className="h-20 flex items-center justify-between px-6 md:px-10 border-b border-white/10 bg-[#0a0a0a]/80 backdrop-blur-sm sticky top-0 z-50">
+      <nav className="h-20 flex items-center justify-between px-6 md:px-10 border-b border-white/10 bg-[#0a0a0a]/80 backdrop-blur-sm sticky top-0 z-50 print:hidden">
         <div className="flex items-center gap-4">
           <h1 className="text-lg md:text-xl font-bold uppercase tracking-[0.2em] text-white flex items-center gap-2">
             <span className="text-neon-cyan glitch-hover" data-text="SAAS LAUNCH">SAAS LAUNCH</span>
@@ -39,7 +39,7 @@ export default function App() {
       </nav>
       
       <main className="flex-1 container mx-auto px-4 pt-10 flex flex-col">
-        <div className="bg-[#ff00ff]/10 border border-[#ff00ff]/40 text-[#ff00ff] text-center p-3 mb-8 mono text-[10px] md:text-xs uppercase tracking-widest font-bold flex items-center justify-center gap-2">
+        <div className="bg-[#ff00ff]/10 border border-[#ff00ff]/40 text-[#ff00ff] text-center p-3 mb-8 mono text-[10px] md:text-xs uppercase tracking-widest font-bold flex items-center justify-center gap-2 print:hidden">
           <Key className="w-4 h-4" /> 
           FREE APP · GEMINI API KEY REQUIRED FOR AI GENERATION
         </div>
