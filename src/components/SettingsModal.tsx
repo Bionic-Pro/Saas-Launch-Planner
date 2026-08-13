@@ -64,7 +64,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
         setError("Invalid API key. Please check your credentials.");
       }
     } catch (e: any) {
-      setError(`Validation failed: ${e.message}`);
+      setError(e.message);
     } finally {
       setIsValidating(false);
     }

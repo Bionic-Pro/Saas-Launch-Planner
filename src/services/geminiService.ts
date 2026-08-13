@@ -22,29 +22,102 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-function mapGeminiError(err: any): Error {
-  const msg = err?.message?.toLowerCase() || "";
+export function mapGeminiError(err: any): Error {
+  let isNetworkFailure = false;
+  let isTimeout = false;
+  let httpStatus = err.status || 0;
+  let googleStatus = "";
+  let googleReason = "";
   
-  if (msg === 'byok_required') {
-    return new Error("invalid/unauthorized key");
+  let originalMessage = "";
+  if (typeof err.message === 'string') {
+    originalMessage = err.message;
+  } else if (typeof err === 'string') {
+    originalMessage = err;
   }
-  if (msg === 'timeout' || err.name === 'TimeoutError') {
-    return new Error("timeout");
+
+  if (originalMessage === 'timeout' || err.name === 'TimeoutError') {
+    isTimeout = true;
+  } else if (
+    originalMessage.toLowerCase().includes('cors') || 
+    originalMessage.toLowerCase().includes('network error') || 
+    originalMessage.toLowerCase().includes('failed to fetch')
+  ) {
+    isNetworkFailure = true;
   }
-  if (err.status === 401 || err.status === 403 || msg.includes('api key not valid') || msg.includes('authentication') || msg.includes('unauthorized') || msg.includes('permission denied')) {
-    return new Error("invalid/unauthorized key");
+
+  let parsedError: any = null;
+  try {
+    if (originalMessage.trim().startsWith('{')) {
+      parsedError = JSON.parse(originalMessage);
+    } else if (err.error) {
+      parsedError = { error: err.error };
+    }
+  } catch (e) {
+    // Ignore JSON parse errors
   }
-  if (err.status === 429 || msg.includes('quota') || msg.includes('rate limit') || msg.includes('exhausted')) {
-    return new Error("quota or rate limit");
+
+  if (parsedError && parsedError.error) {
+    const eObj = parsedError.error;
+    httpStatus = httpStatus || eObj.code || 0;
+    googleStatus = eObj.status || "";
+    originalMessage = eObj.message || originalMessage;
+    
+    if (Array.isArray(eObj.details)) {
+      for (const detail of eObj.details) {
+        if (detail.reason) {
+          googleReason = detail.reason;
+          break;
+        }
+      }
+    }
   }
-  if (msg.includes('cors') || msg.includes('fetch') || msg.includes('network') || msg.includes('failed to fetch')) {
-    return new Error("blocked browser request");
-  }
-  if (msg.includes('invalid') || msg.includes('parse') || msg.includes('json')) {
-    return new Error("invalid AI response");
+
+  // Fallback string matching if JSON parsing didn't yield a specific code
+  if (!googleReason) {
+    if (originalMessage.includes('API_KEY_INVALID')) googleReason = 'API_KEY_INVALID';
+    else if (originalMessage.includes('API_KEY_HTTP_REFERRER_BLOCKED')) googleReason = 'API_KEY_HTTP_REFERRER_BLOCKED';
+    else if (originalMessage.includes('USER_LOCATION_RESTRICTED')) googleReason = 'USER_LOCATION_RESTRICTED';
   }
   
-  return new Error("provider/network failure");
+  if (!googleStatus) {
+    if (originalMessage.includes('PERMISSION_DENIED')) googleStatus = 'PERMISSION_DENIED';
+    else if (originalMessage.includes('RESOURCE_EXHAUSTED')) googleStatus = 'RESOURCE_EXHAUSTED';
+  }
+
+  let mappedMessage = "Gemini validation failed for an unidentified reason.";
+  
+  if (isTimeout) {
+    mappedMessage = "Google Gemini did not respond within the allowed time.";
+  } else if (googleReason === 'API_KEY_INVALID' || httpStatus === 401 || originalMessage.toLowerCase().includes('api key not valid')) {
+    mappedMessage = "This Gemini API key is invalid or no longer active.";
+  } else if (googleReason === 'API_KEY_HTTP_REFERRER_BLOCKED') {
+    mappedMessage = "Google blocked this key for the current website origin. Review the key’s application restrictions in Google Cloud.";
+  } else if (googleReason === 'USER_LOCATION_RESTRICTED') {
+    mappedMessage = "Gemini API access is unavailable from the current request location.";
+  } else if (httpStatus === 403 || googleStatus === 'PERMISSION_DENIED') {
+    mappedMessage = "This key does not have permission to access the Gemini API or selected model.";
+  } else if (httpStatus === 429 || googleStatus === 'RESOURCE_EXHAUSTED' || originalMessage.toLowerCase().includes('quota') || originalMessage.toLowerCase().includes('rate limit')) {
+    mappedMessage = "The Gemini API quota has been reached. Try again later or review the project quota.";
+  } else if (httpStatus === 404 || originalMessage.toLowerCase().includes('not found')) {
+    mappedMessage = "The configured Gemini model is unavailable for this project.";
+  } else if (isNetworkFailure) {
+    mappedMessage = "The browser could not reach the Gemini API. This may be caused by network or browser-origin restrictions.";
+  }
+
+  // Safe Dev Diagnostic Logging
+  const isDev = typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV;
+  if (isDev) {
+    const reachedProvider = (!isTimeout && !isNetworkFailure && httpStatus > 0) ? 'yes' : 'no';
+    console.log("[DEV DIAGNOSTIC] Validation Error Details:");
+    console.log(`- Reached Provider: ${reachedProvider}`);
+    console.log(`- HTTP Status: ${httpStatus || 'N/A'}`);
+    console.log(`- Google Error Status: ${googleStatus || 'N/A'}`);
+    console.log(`- Google Reason Code: ${googleReason || 'N/A'}`);
+    console.log(`- Mapped Category: ${mappedMessage}`);
+  }
+
+  return new Error(mappedMessage);
 }
 
 export async function validateGeminiKey(apiKey: string): Promise<boolean> {
