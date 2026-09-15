@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { WheelPicker } from './WheelPicker';
-import { generateLaunchPlan, type PlanDay } from '../services/geminiService';
+import { generateLaunchPlan, type PlanDay } from '../services/aiService';
 import { PlanDisplay } from './PlanDisplay';
 import { Loader2, AlertTriangle, X } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { getLlmSettings } from './SettingsModal';
+import { getActiveLlmSettings } from '../lib/storage';
 
 const TARGET_USERS = ["Indie Hackers", "Solopreneurs", "SMBs", "Devs", "Creators", "Agencies", "Custom Audience"];
 const NICHES = ["Fintech", "AI Tools", "Productivity", "Social Automation", "E-com", "DevTools", "Custom Niche"];
@@ -57,9 +57,9 @@ export function Wizard({ onRequestSettings }: { onRequestSettings?: () => void }
 
   const handleGenerate = async () => {
     setWizardError(null);
-    const settings = getLlmSettings();
+    const settings = getActiveLlmSettings();
     if (!settings.apiKey || !settings.apiKey.trim()) {
-      setWizardError("Add your Gemini API key to generate your launch plan.");
+      setWizardError("Add your provider API key to generate your launch plan.");
       if (onRequestSettings) onRequestSettings();
       return;
     }

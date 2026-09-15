@@ -2,11 +2,17 @@ import { useState } from 'react';
 import { Wizard } from './components/Wizard';
 import { SettingsModal } from './components/SettingsModal';
 import { FaqModal } from './components/FaqModal';
-import { HelpCircle, Key } from 'lucide-react';
+import { HelpCircle, Key, BookOpen } from 'lucide-react';
 
 export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'connection' | 'guide'>('connection');
   const [isFaqOpen, setIsFaqOpen] = useState(false);
+
+  const openSettings = (tab: 'connection' | 'guide' = 'connection') => {
+    setSettingsTab(tab);
+    setIsSettingsOpen(true);
+  };
 
   return (
     <div className="flex flex-col min-h-screen bg-[#0a0a0a] text-white selection:bg-neon-magenta selection:text-white pb-20">
@@ -18,7 +24,16 @@ export default function App() {
           </h1>
         </div>
         
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 md:gap-4">
+          <button 
+            onClick={() => openSettings('guide')}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono border border-white/10 hover:border-[#00ffff]/50 text-gray-300 hover:text-[#00ffff] bg-black/40 transition-colors focus:outline-none"
+            aria-label="API Key & Pricing Guide"
+            title="API Key Guide & Pricing Breakdown"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-[#00ffff]" />
+            <span className="hidden sm:inline">API GUIDE</span>
+          </button>
           <button 
             onClick={() => setIsFaqOpen(true)}
             className="p-2 text-gray-400 hover:text-[#ff00ff] transition-colors focus:outline-none"
@@ -28,7 +43,7 @@ export default function App() {
             <HelpCircle className="w-5 h-5" />
           </button>
           <button 
-            onClick={() => setIsSettingsOpen(true)}
+            onClick={() => openSettings('connection')}
             className="p-2 text-gray-400 hover:text-[#00ffff] transition-colors focus:outline-none"
             aria-label="API Settings"
             title="API Connection Injection"
@@ -39,14 +54,26 @@ export default function App() {
       </nav>
       
       <main className="flex-1 container mx-auto px-4 pt-10 flex flex-col">
-        <div className="bg-[#ff00ff]/10 border border-[#ff00ff]/40 text-[#ff00ff] text-center p-3 mb-8 mono text-[10px] md:text-xs uppercase tracking-widest font-bold flex items-center justify-center gap-2 print:hidden">
-          <Key className="w-4 h-4" /> 
-          FREE APP · GEMINI API KEY REQUIRED FOR AI GENERATION
+        <div className="bg-[#ff00ff]/10 border border-[#ff00ff]/40 text-[#ff00ff] text-center p-3 mb-8 mono text-[10px] md:text-xs uppercase tracking-widest font-bold flex flex-wrap items-center justify-center gap-2 md:gap-4 print:hidden">
+          <div className="flex items-center gap-2">
+            <Key className="w-4 h-4 text-[#00ffff]" /> 
+            <span>FREE APP · BRING YOUR OWN API KEY (BYOK) FOR AI GENERATION</span>
+          </div>
+          <button 
+            onClick={() => openSettings('guide')}
+            className="text-white hover:text-[#00ffff] underline transition-colors focus:outline-none ml-1"
+          >
+            [HOW IT WORKS · PRICING & STEP-BY-STEP GUIDE]
+          </button>
         </div>
-        <Wizard onRequestSettings={() => setIsSettingsOpen(true)} />
+        <Wizard onRequestSettings={() => openSettings('connection')} />
       </main>
 
-      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+      <SettingsModal 
+        isOpen={isSettingsOpen} 
+        onClose={() => setIsSettingsOpen(false)} 
+        initialTab={settingsTab}
+      />
       <FaqModal isOpen={isFaqOpen} onClose={() => setIsFaqOpen(false)} />
 
       {/* Grid Background Effect */}
